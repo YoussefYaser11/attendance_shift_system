@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام حضور وانصراف الموظفين بالشفتات</title>
+    <style>
+        body {font-family:'Segoe UI',Tahoma,sans-serif;background:linear-gradient(135deg,#667eea,#764ba2);min-height:100vh;padding:10px;direction:rtl;}
+        .container {max-width:1400px;margin:auto;background:#fff;border-radius:20px;box-shadow:0 20px 40px rgba(0,0,0,0.1);overflow:hidden;}
+        .header {background:linear-gradient(135deg,#1e3c72,#2a5298);color:white;text-align:center;padding:15px;}
+        .form-section {padding:15px;}
+        .form-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;}
+        .form-group {display:flex;flex-direction:column;}
+        .form-group input,.form-group select {padding:8px;border:2px solid #ddd;border-radius:8px;font-size:0.95rem;}
+        table {width:100%;border-collapse:collapse;margin-top:10px;font-size:0.9rem;}
+        th,td {border:1px solid #ccc;padding:6px;text-align:center;}
+        th {background:#2a5298;color:white;}
+        .btn {padding:8px 15px;border:none;border-radius:8px;cursor:pointer;font-size:0.9rem;}
+        .btn-primary {background:#667eea;color:white;}
+        .btn-success {background:#56ab2f;color:white;}
+        .btn-info {background:#3498db;color:white;}
+        .btn-danger {background:#e74c3c;color:white;}
+        @media(max-width:768px){
+            .header h1{font-size:1.3rem;}
+            table{font-size:0.8rem;}
+            .btn{width:100%;margin-top:5px;}
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>🏢 نظام حضور وانصراف الموظفين بالشفتات</h1>
+    </div>
+    <div class="form-section">
+        <form id="attendanceForm">
+            <div class="form-grid">
+                <div class="form-group"><label>👤 اسم الموظف</label><input type="text" id="employeeName" oninput="autoFillByName()" required></div>
+                <div class="form-group"><label>🆔 الرقم الوظيفي</label><input type="text" id="employeeId" required></div>
+                <div class="form-group"><label>🏛️ الإدارة</label><input type="text" id="department" required></div>
+                <div class="form-group"><label>📋 القسم</label><input type="text" id="section" required></div>
+                <div class="form-group"><label>🕒 الشفت</label>
+                    <select id="shift" required>
+                        <option value="">اختر الشفت</option>
+                        <option value="A">شفت A (08:00 - 14:00)</option>
+                        <option value="B">شفت B (14:00 - 20:00)</option>
+                        <option value="C">شفت C (20:00 - 08:00)</option>
+                    </select>
+                </div>
+            </div><br>
+            <button type="button" class="btn btn-primary" onclick="recordCheckIn()">✅ تسجيل الحضور</button>
+            <button type="button" class="btn btn-success" onclick="recordCheckOut()">🚪 تسجيل الانصراف</button>
+            <button type="button" class="btn btn-info" onclick="clearForm()">🧹 مسح الحقول</button>
+            <button type="button" class="btn btn-primary" onclick="exportToExcel()">📥 تصدير كملف Excel</button>
+        </form>
+
+        <div style="overflow-x:auto;">
+        <table id="attendanceTable">
+            <thead>
+                <tr>
+                    <th>اسم الموظف</th>
+                    <th>الرقم الوظيفي</th>
+                    <th>الإدارة</th>
+                    <th>القسم</th>
+                    <th>الشفت</th>
+                    <th>التاريخ</th>
+                    <th>ساعة الحضور</th>
+                    <th>ساعة الانصراف</th>
+                    <th>مدة التأخير</th>
+                    <th>مدة الانصراف المبكر</th>
+                    <th>عدد الساعات</th>
+                    <th>إجراءات</th>
+                </tr>
+            </thead>
+            <tbody id="attendanceTableBody"></tbody>
+        </table>
+        </div>
+    </div>
+</div>
+
+<script>
+const shifts={A:{start:"08:00",end:"14:00"},B:{start:"14:00",end:"20:00"},C:{start:"20:00",end:"08:00"}};
+function formatDuration(minutes){if(minutes<60)return Math.round(minutes)+" دقيقة";return (minutes/60).toFixed(1)+" ساعة";}
+function saveToStorage(data){let list=JSON.parse(localStorage.getItem('attendanceData'))||[];list.push(data);localStorage.setItem('attendanceData',JSON.stringify(list));}
+function loadFromStorage(){return JSON.parse(localStorage.getItem('attendanceData'))||[];}
+function clearForm(){employeeName.value="";employeeId.value="";department.value="";section.value="";shift.value="";}
+function recordCheckIn(){const name=employeeName.value.trim(),id=employeeId.value.trim(),dept=department.value.trim(),sec=section.value.trim(),shiftVal=shift.value;if(!name||!id||!dept||!sec||!shiftVal)return alert("⚠️ يرجى ملء جميع الحقول");let data=loadFromStorage();const today=new Date().toISOString().split('T')[0];if(data.some(r=>r.employeeId===id&&r.shift===shiftVal&&r.attendanceDate===today))return alert("⚠️ لا يمكن تكرار نفس الشفت لنفس الموظف في نفس اليوم");const now=new Date();const currentTime=now.toTimeString().slice(0,5);saveToStorage({id:Date.now(),employeeName:name,employeeId:id,department:dept,section:sec,shift:shiftVal,attendanceDate:today,checkInTime:currentTime,checkOutTime:"",delay:"-",earlyLeave:"-",workingHours:"-"});updateTable();clearForm();}
+function recordCheckOut(){const id=employeeId.value.trim();if(!id)return alert("⚠️ أدخل الرقم الوظيفي");let data=loadFromStorage();let record=data.find(r=>r.employeeId===id&&!r.checkOutTime);if(!record)return alert("⚠️ لم يتم العثور على سجل حضور مفتوح لهذا الموظف");const now=new Date();const currentTime=now.toTimeString().slice(0,5);record.checkOutTime=currentTime;const shiftTimes=shifts[record.shift];let start=new Date("2000-01-01T"+shiftTimes.start+":00"),end=new Date("2000-01-01T"+shiftTimes.end+":00");if(record.shift==='C')end.setDate(end.getDate()+1);let checkIn=new Date("2000-01-01T"+record.checkInTime+":00"),checkOut=new Date("2000-01-01T"+record.checkOutTime+":00");if(checkOut<checkIn)checkOut.setDate(checkOut.getDate()+1);let delayMin=Math.max(0,(checkIn-start)/60000),earlyMin=Math.max(0,(end-checkOut)/60000);record.delay=delayMin?formatDuration(delayMin):"-";record.earlyLeave=earlyMin?formatDuration(earlyMin):"-";let workMin=(checkOut-checkIn)/60000;record.workingHours=formatDuration(workMin);localStorage.setItem('attendanceData',JSON.stringify(data));updateTable();clearForm();}
+function deleteRecord(id){if(confirm("هل أنت متأكد من حذف هذا السجل؟")){let data=loadFromStorage().filter(r=>r.id!==id);localStorage.setItem('attendanceData',JSON.stringify(data));updateTable();}}
+function updateTable(){const data=loadFromStorage();attendanceTableBody.innerHTML=data.map(r=>`<tr><td>${r.employeeName}</td><td>${r.employeeId}</td><td>${r.department}</td><td>${r.section}</td><td>${r.shift}</td><td>${r.attendanceDate}</td><td>${r.checkInTime}</td><td>${r.checkOutTime||'-'}</td><td>${r.delay}</td><td>${r.earlyLeave}</td><td>${r.workingHours}</td><td><button class="btn btn-danger" onclick="deleteRecord(${r.id})">🗑 حذف</button></td></tr>`).join('');}
+function exportToExcel(){const data=loadFromStorage();if(data.length===0)return alert("⚠️ لا توجد بيانات لتصديرها");let grouped={};data.forEach(r=>{if(!grouped[r.attendanceDate])grouped[r.attendanceDate]=[];grouped[r.attendanceDate].push(r);});let html=`<html><head><meta charset='UTF-8'></head><body>`;for(let date in grouped){html+=`<h3 style="text-align:center;">اليوم: ${new Date(date).toLocaleDateString('ar-EG',{weekday:'long'})} - ${date}</h3>`;html+="<table border='1' style='border-collapse:collapse;width:100%;'><tr><th>اسم الموظف</th><th>الرقم الوظيفي</th><th>الإدارة</th><th>القسم</th><th>الشفت</th><th>ساعة الحضور</th><th>ساعة الانصراف</th><th>مدة التأخير</th><th>مدة الانصراف المبكر</th><th>عدد الساعات</th></tr>";let shiftCount={};grouped[date].forEach(r=>{html+=`<tr><td>${r.employeeName}</td><td>${r.employeeId}</td><td>${r.department}</td><td>${r.section}</td><td>${r.shift}</td><td>${r.checkInTime}</td><td>${r.checkOutTime}</td><td>${r.delay}</td><td>${r.earlyLeave}</td><td>${r.workingHours}</td></tr>`;if(!shiftCount[r.employeeName])shiftCount[r.employeeName]={A:0,B:0,C:0};shiftCount[r.employeeName][r.shift]++;});html+="</table><br><h4>🔢 عدد الموظفين المسجلين: "+grouped[date].length+"</h4>";for(let emp in shiftCount){html+=`<div>${emp}: A(${shiftCount[emp].A}) B(${shiftCount[emp].B}) C(${shiftCount[emp].C})</div>`;}html+="<hr>";}html+="</body></html>";const blob=new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'});const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='سجل_الحضور.xls';document.body.appendChild(link);link.click();document.body.removeChild(link);}
+function autoFillByName(){const name=employeeName.value.trim();if(!name)return;let data=loadFromStorage();let found=data.find(r=>r.employeeName===name);if(found){employeeId.value=found.employeeId;department.value=found.department;section.value=found.section;}}
+document.addEventListener('DOMContentLoaded',updateTable);
+</script>
+</body>
+</html>
